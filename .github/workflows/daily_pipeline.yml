@@ -1,0 +1,69 @@
+name: Daily Patient Monitoring Pipeline
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  run_pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install dependencies
+        run: |
+          pip install google-cloud-pubsub
+          pip install google-cloud-bigquery
+          pip install python-dotenv
+          pip install requests
+          pip install pandas
+          pip install db-dtypes
+          pip install pyarrow
+
+      - name: Set up GCP credentials
+        env:
+          GCP_KEY: ${{ secrets.GCP_KEY }}
+        run: |
+          echo '${{ secrets.GCP_KEY }}' > /tmp/gcp_key.json
+
+      - name: Start stream processor background
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/gcp_key.json
+          GCP_PROJECT_ID: ecommerce-dashboard-497321
+        run: |
+          python pipeline/stream_processor.py &
+          echo "Processor started!"
+          sleep 5
+
+      - name: Run vitals simulator 5 minutes
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/gcp_key.json
+          GCP_PROJECT_ID: ecommerce-dashboard-497321
+        run: |
+          timeout 300 python simulator/vitals_producer.py || true
+          echo "Simulation complete!"
+
+      - name: Wait for processing
+        run: sleep 30
+
+      - name: Generate Gemini clinical report
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/gcp_key.json
+          GCP_PROJECT_ID: ecommerce-dashboard-497321
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          mkdir -p reports
+          python pipeline/gemini_reporter.py | tee reports/clinical_report_$(date +%Y-%m-%d).txt
+
+      - name: Upload clinical report
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical-report-${{ github.run_number }}
+          path: reports/
+          retention-days: 30
