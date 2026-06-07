@@ -31,6 +31,7 @@ jobs:
           GCP_KEY: ${{ secrets.GCP_KEY }}
         run: |
           echo '${{ secrets.GCP_KEY }}' > /tmp/gcp_key.json
+          echo "Credentials ready!"
 
       - name: Start stream processor background
         env:
@@ -50,7 +51,9 @@ jobs:
           echo "Simulation complete!"
 
       - name: Wait for processing
-        run: sleep 30
+        run: |
+          sleep 30
+          echo "Processing complete!"
 
       - name: Generate Gemini clinical report
         env:
@@ -59,7 +62,14 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           mkdir -p reports
-          python pipeline/gemini_reporter.py | tee reports/clinical_report_$(date +%Y-%m-%d).txt
+          python pipeline/gemini_reporter.py > reports/clinical_report_$(date +%Y-%m-%d).txt 2>&1
+          echo "Report generated!"
+          cat reports/clinical_report_$(date +%Y-%m-%d).txt
+
+      - name: Verify report exists
+        run: |
+          ls -la reports/
+          echo "Report size: $(wc -c < reports/clinical_report_$(date +%Y-%m-%d).txt) bytes"
 
       - name: Upload clinical report
         uses: actions/upload-artifact@v4

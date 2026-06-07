@@ -181,7 +181,34 @@ Be specific with numbers.
     print(report_text)
     print("=" * 55)
 
+    # Save to file for GitHub artifact
+    save_report_to_file(report_text, today)
     return report_text
 
 if __name__ == "__main__":
     generate_report()
+
+
+def save_report_to_file(report_text, date_str):
+    """Save report to local file for GitHub artifact"""
+    import os
+    os.makedirs("reports", exist_ok=True)
+    filename = f"reports/clinical_report_{date_str}.txt"
+
+    content = f"""
+{'='*55}
+GEMINI AI CLINICAL REPORT
+Generated : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} UTC
+Project   : {PROJECT_ID}
+{'='*55}
+
+{report_text}
+
+{'='*55}
+END OF REPORT
+{'='*55}
+"""
+    with open(filename, "w") as f:
+        f.write(content)
+    print(f"Report file saved: {filename}")
+    return filename
