@@ -30,7 +30,7 @@ jobs:
         env:
           GCP_KEY: ${{ secrets.GCP_KEY }}
         run: |
-          echo '${{ secrets.GCP_KEY }}' > /tmp/gcp_key.json
+          printf '%s' "$GCP_KEY" > /tmp/gcp_key.json
           echo "File size: $(wc -c < /tmp/gcp_key.json) bytes"
           python3 -c "import json; json.load(open('/tmp/gcp_key.json')); print('JSON valid!')"
 
@@ -40,7 +40,6 @@ jobs:
           GCP_PROJECT_ID: ecommerce-dashboard-497321
         run: |
           python pipeline/stream_processor.py &
-          echo "Processor started!"
           sleep 5
 
       - name: Run vitals simulator 5 minutes
@@ -49,7 +48,6 @@ jobs:
           GCP_PROJECT_ID: ecommerce-dashboard-497321
         run: |
           timeout 300 python simulator/vitals_producer.py || true
-          echo "Simulation complete!"
 
       - name: Wait for processing
         run: sleep 30
@@ -62,8 +60,6 @@ jobs:
         run: |
           mkdir -p reports
           python pipeline/gemini_reporter.py > reports/clinical_report_$(date +%Y-%m-%d).txt 2>&1
-          echo "Exit code: $?"
-          echo "Report size: $(wc -c < reports/clinical_report_$(date +%Y-%m-%d).txt) bytes"
           cat reports/clinical_report_$(date +%Y-%m-%d).txt
 
       - name: Upload clinical report
