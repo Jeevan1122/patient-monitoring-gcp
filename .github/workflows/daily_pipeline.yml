@@ -28,11 +28,18 @@ jobs:
 
       - name: Set up GCP credentials
         env:
-          GCP_KEY: ${{ secrets.GCP_KEY }}
+          GCP_KEY_B64: ${{ secrets.GCP_KEY_B64 }}
         run: |
-          printf '%s' "$GCP_KEY" > /tmp/gcp_key.json
+          echo "$GCP_KEY_B64" | base64 --decode > /tmp/gcp_key.json
           echo "File size: $(wc -c < /tmp/gcp_key.json) bytes"
-          python3 -c "import json; json.load(open('/tmp/gcp_key.json')); print('JSON valid!')"
+          python3 -c "
+import json
+with open('/tmp/gcp_key.json') as f:
+    data = json.load(f)
+print('JSON valid!')
+print('Project:', data.get('project_id'))
+print('Email:', data.get('client_email'))
+"
 
       - name: Start stream processor background
         env:
